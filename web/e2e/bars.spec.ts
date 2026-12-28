@@ -956,3 +956,62 @@ test('Bar width widens a held note in place and survives reload', async ({ page 
   await page.reload();
   await expect(slider).toHaveValue('2');
 });
+
+test('Note reveal holds one picture still while the notes move through it', async ({ page }) => {
+  const errors = watchErrors(page);
+  await openDemo(page);
+  await page.locator('.fx-toggle').click();
+  await page.getByRole('button', { name: 'Aurora' }).click();
+  await expect(page.locator('.fx-preview')).toBeVisible();
+  // The centred crop covers rows 50..150. Its lower 30% is green on
+  // the left and blue on the right. Red lies above, yellow below.
+  const png = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 350;
+    canvas.height = 200;
+    const ctx = canvas.getContext('2d')!;
+    ctx.fillStyle = 'red';
+    ctx.fillRect(0, 0, 350, 120);
+    ctx.fillStyle = 'lime';
+    ctx.fillRect(0, 120, 175, 30);
+    ctx.fillStyle = 'blue';
+    ctx.fillRect(175, 120, 175, 30);
+    ctx.fillStyle = 'yellow';
+    ctx.fillRect(0, 150, 350, 50);
+    return canvas.toDataURL().split(',')[1];
+  });
+  await page.locator('[data-fx="revealImage"]').setInputFiles({
+    name: 'bands.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64'),
+  });
+  await expect(page.locator('.fx-preview')).toHaveAttribute('src', /^data:image/);
+  await page.reload();
+  await expect(page.locator('.fx-preview')).toHaveAttribute('src', /^data:image/);
+  await page.evaluate(() => window.__pmidi.setEffects({ glow: 0, thicknessM: 0 }));
+  const quad = await demoQuad(page);
+  const left = keyColumn(quad, 48);
+  const right = keyColumn(quad, 76);
+  const points = [left.above(0.04), right.above(0.04), left.above(0.14), keyColumn(quad, 60).above(0.04)];
+  expect((await probe(page, points)).every(p => p[3] === 0)).toBe(true);
+  await inject(page, [48, 76].map(midi => ({ kind: 'on', midi, agoMs: 1050 })));
+  const [green, blue, red, gap] = await probe(page, points);
+  expect(green[1]).toBeGreaterThan(240);
+  expect(green[0] + green[2]).toBeLessThan(15);
+  expect(blue[2]).toBeGreaterThan(240);
+  expect(blue[0] + blue[1]).toBeLessThan(15);
+  expect(red[0]).toBeGreaterThan(240);
+  expect(red[1] + red[2]).toBeLessThan(15);
+  expect(gap[3]).toBe(0);
+
+  await inject(page, [{ kind: 'off', midi: 48, agoMs: 400 }]);
+  const after = await probe(page, points);
+  expect(after[0][3]).toBe(0);
+  expect(after[2]).toEqual(red);
+  await page.locator('.fx-toggle').click();
+  await page.locator('[data-fx="revealPosition"]').press('End');
+  const [yellow] = await probe(page, [points[1]]);
+  expect(Math.min(yellow[0], yellow[1])).toBeGreaterThan(240);
+  expect(yellow[2]).toBeLessThan(15);
+  await page.getByRole('button', { name: 'Remove', exact: true }).click();
+  expect((await probe(page, [points[1]]))[0][2]).toBeGreaterThan(200);
+  expect(errors).toEqual([]);
+});

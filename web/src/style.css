@@ -297,6 +297,24 @@ body[data-demo] #start {
   font-size: 12px;
 }
 
+.fx-inline button[aria-pressed='true'] {
+  background: #a0e4ff;
+  color: #112537;
+}
+
+.fx-reveal-settings:not([hidden]) {
+  display: grid;
+  gap: 4px;
+}
+
+.fx-preview {
+  width: 100%;
+  min-width: 0;
+  object-fit: cover;
+  border-radius: 4px;
+  margin: 3px 0;
+}
+
 .fx-inline input[type='color'] {
   flex: 1;
   height: 22px;

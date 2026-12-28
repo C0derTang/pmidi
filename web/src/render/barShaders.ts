@@ -59,6 +59,11 @@ uniform vec2 uUp;        // unit vector bars rise along, video pixels
 uniform float uPad;      // margin around the slab in metres (halo) ...
 uniform float uPadPx;    // ... plus this many video pixels
 uniform float uRadiusM;
+#ifdef FRONT
+uniform vec3 uInv0;
+uniform vec3 uInv2;
+out vec2 vImageU;
+#endif
 
 in vec3 position;        // quad corner, -1..1
 in vec4 aKey;            // cx, cy, halfWidth, slope
@@ -102,6 +107,12 @@ void main() {
   vec2 right = vec2(-uUp.y, uUp.x);
   float y = p.y + centre + aKey.w * p.x;
   vec2 px = aKey.xy + right * p.x + uUp * y;
+#ifdef FRONT
+  // Trace each pixel back down to the strike line. Interpolate homogeneous
+  // coordinates so even the edges of adjacent notes share one picture.
+  vec3 foot = vec3(px - uUp * (p.y + centre), 1.0);
+  vImageU = vec2(dot(uInv0, foot), dot(uInv2, foot));
+#endif
   gl_Position = projectionMatrix * modelViewMatrix * vec4(px, 0.0, 1.0);
 }
 `;
@@ -116,6 +127,13 @@ uniform float uSideShade;
 uniform float uCore;      // 0 all colour .. 1 white middle
 uniform float uOpacity;   // the face's opacity
 uniform float uGlow;      // glow strength
+uniform float uRevealMix;
+#ifdef FRONT
+in vec2 vImageU;
+uniform sampler2D uReveal;
+uniform float uRevealPosition;
+uniform float uPlaneAspect;
+#endif
 
 in vec2 vP;
 flat in vec2 vHalf;
@@ -174,10 +192,11 @@ void main() {
   float distHull = sdSweep(p, b, d) - radius;
   float inHull = coverage(distHull);
 
-  // Opacity by height above the keys: 1 on the key, 0 at the fade height,
-  // holding near 1 for the first stretch so a fresh bar is properly white.
+  // Hold the picture at full contrast for longer so the upper half
+  // stays legible. The tip still disappears at the same fade height.
   float height = vP.y + vInfo.x;
-  float t = clamp((height / max(vInfo.y, 1e-3) - 0.1) / 0.9, 0.0, 1.0);
+  float fadeStart = mix(0.1, 0.55, uRevealMix);
+  float t = clamp((height / max(vInfo.y, 1e-3) - fadeStart) / (1.0 - fadeStart), 0.0, 1.0);
   float fade = (1.0 - t * t * (3.0 - 2.0 * t)) * vAlpha;
 
   // Separate touching repeats with a narrow transparent stripe inside
@@ -222,6 +241,16 @@ void main() {
   float across = clamp(abs(p.x) / max(b.x + radius, 1e-3), 0.0, 1.0);
   float coreMix = uCore * (1.0 - across * across * 0.85);
   vec3 face = mix(tint, vec3(1.0), coreMix);
+  if (uRevealMix > 0.0) {
+    // Same cover crop as the panel preview. Height is measured from the
+    // keyboard, independent of where the moving note starts and ends.
+    vec2 uv = vec2(vImageU.x / max(vImageU.y, 1e-6), 1.0 - height / vInfo.y);
+    vec2 size = vec2(textureSize(uReveal, 0));
+    float ratio = uPlaneAspect * size.y / size.x;
+    vec2 crop = min(vec2(ratio, 1.0 / ratio), vec2(1.0));
+    vec3 picture = texture(uReveal, uv * crop + (1.0 - crop) * uRevealPosition).rgb;
+    face = mix(face, picture, uRevealMix);
+  }
   float alpha = coverage(distFront) * fade * uOpacity;
   // A glass face lets light through: keep its colour while its alpha drops.
   outColor = vec4(face * coverage(distFront) * fade * mix(1.0, uOpacity, 0.5), alpha);

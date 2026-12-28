@@ -9,6 +9,7 @@
 
 export type ColorMode = 'single' | 'gradient' | 'rainbow';
 export type ParticleStyle = 'sparkle' | 'petal' | 'mote';
+export const AURORA_IMAGE = '/aurora.svg';
 
 export interface Effects {
   /** Name of the preset these started from ('custom' once changed). */
@@ -34,6 +35,12 @@ export interface Effects {
   riseSpeedMps: number;
   /** Height above the keys at which a bar has faded out, metres. */
   fadeHeightM: number;
+  /** One picture across the rising notes, or '' for ordinary light planes. */
+  revealImage: string;
+  /** Blend from the usual face to the picture. */
+  revealMix: number;
+  /** Position of the crop along the image's longer axis, 0..1. */
+  revealPosition: number;
   /** Particles per note, 0 (none) .. 1 (a burst). */
   particles: number;
   particleStyle: ParticleStyle;
@@ -63,6 +70,9 @@ const BASE: Omit<Effects, 'preset'> = {
   thicknessM: 0.001,
   riseSpeedMps: 0.18,
   fadeHeightM: 0.35,
+  revealImage: '',
+  revealMix: 1,
+  revealPosition: 0.5,
   particles: 0,
   particleStyle: 'sparkle',
   particleColor: '',
@@ -158,6 +168,8 @@ export const RANGES: Record<string, [number, number]> = {
   thicknessM: [0, 0.03],
   riseSpeedMps: [0.02, 0.6],
   fadeHeightM: [0.1, 1.5],
+  revealMix: [0, 1],
+  revealPosition: [0, 1],
   particles: [0, 1],
   skin: [0, 1],
   keyLight: [0, 1],
@@ -192,6 +204,10 @@ export function sanitize(raw: unknown, base: Effects): Effects {
   }
   if (typeof r.skinImage === 'string' && (r.skinImage === '' || r.skinImage.startsWith('data:image/'))) {
     out.skinImage = r.skinImage;
+  }
+  if (r.revealImage === AURORA_IMAGE || r.revealImage === '' ||
+      (typeof r.revealImage === 'string' && r.revealImage.startsWith('data:image/'))) {
+    out.revealImage = r.revealImage;
   }
   if (typeof r.preset === 'string') out.preset = r.preset;
   return out;

@@ -4,6 +4,12 @@ Live piano note visualizer. An iPhone on a stand films the keyboard and hears
 the piano; the Mac shows the video with a white glowing bar rising from each
 key for as long as its note sounds.
 
+![A landscape visible through the rising notes above the keyboard](docs/note-reveal.png)
+
+To try the picture effect without a camera or models, run `cd web && npm ci && npm run dev`,
+open [the demo](http://localhost:5173/?demo=1) and choose **Effects → Note reveal → Aurora**.
+The example above uses **Bar width** at 200% and a full spread of notes.
+
 - The iPhone is only a camera and microphone, via Continuity Camera. There is
   no iOS app.
 - `web/` is the page that shows the video and draws the bars (three.js).
@@ -107,6 +113,12 @@ front. `?person=0` turns it off.
 next visit. Start from a preset (Classic white, Ice, Sakura, Twilight,
 Rainbow) and change anything:
 
+- **Note reveal** places one stationary picture across the keyboard, from
+  the back edge up to **Fade height**. Try **Aurora** or **Choose image…**
+  to use a local picture. Each rising bar reveals only the slice it covers.
+  The slice disappears as the bar moves on. **Crop position** shifts the
+  picture in the preview and **Image mix** blends it with the bar colour.
+  Select **Remove** to return to ordinary bars. Pictures stay in your browser.
 - **Light planes**: the thin bars of light that rise from the keys. Their
   colour (one, a blend from low to high keys, or a rainbow), white core,
   opacity, glow, glow size, width, thickness, rise speed and fade height.

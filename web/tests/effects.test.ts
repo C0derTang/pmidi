@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createBarModel, KEY_LIGHT_FADE_MS } from '../src/render/barModel';
-import { loadEffects, PRESETS, preset, rgb, sanitize } from '../src/render/effects';
+import { AURORA_IMAGE, loadEffects, PRESETS, preset, rgb, sanitize } from '../src/render/effects';
 import {
   createParticleField,
   FLOATS_PER_PARTICLE,
@@ -64,6 +64,17 @@ describe('effect settings', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it('accepts local note pictures, rejects remote URLs and limits the crop and mix', () => {
+    const base = preset('classic');
+    expect(base.revealImage).toBe('');
+    for (const revealImage of [AURORA_IMAGE, 'data:image/jpeg;base64,test']) {
+      expect(sanitize({ revealImage }, base).revealImage).toBe(revealImage);
+    }
+    expect(sanitize({
+      revealImage: 'https://example.com/a.png', revealMix: 2, revealPosition: -1,
+    }, base)).toMatchObject({ revealImage: '', revealMix: 1, revealPosition: 0 });
   });
 
   it('reads colours', () => {

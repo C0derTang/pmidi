@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1750" height="500" viewBox="0 0 1750 500">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#111344"/><stop offset=".44" stop-color="#4644b8"/>
+      <stop offset=".81" stop-color="#ff8183"/><stop offset="1" stop-color="#ffcf93"/>
+    </linearGradient>
+    <linearGradient id="silk">
+      <stop stop-color="#45ffee"/><stop offset=".29" stop-color="#64b6ff"/>
+      <stop offset=".48" stop-color="#96ffdf"/><stop offset=".73" stop-color="#1be1ff"/>
+      <stop offset="1" stop-color="#ff7af8"/>
+    </linearGradient>
+    <linearGradient id="lake" x2="0" y2="1">
+      <stop stop-color="#ffa0bd"/><stop offset=".38" stop-color="#9966e9"/>
+      <stop offset="1" stop-color="#318aff"/>
+    </linearGradient>
+    <pattern id="stars" width="347" height="169" patternUnits="userSpaceOnUse" fill="white">
+      <circle cx="29" cy="61" r="1.5"/><circle cx="203" cy="105" r="2"/>
+      <circle cx="165" cy="26" r="1"/><circle cx="88" cy="142" r="1.4"/>
+      <circle cx="251" cy="56" r="1.2"/><circle cx="326" cy="130" r="1"/>
+    </pattern>
+    <filter id="blur" x="-20%" y="-100%" width="140%" height="300%">
+      <feGaussianBlur stdDeviation="14 36"/>
+    </filter>
+    <path id="ribbon" d="M-80 37 Q130 385 457 214 T880 129 Q1078 312 1320 211 T1840 47"/>
+  </defs>
+  <rect width="1750" height="500" fill="url(#sky)"/>
+  <g fill="none" stroke="url(#silk)">
+    <use href="#ribbon" transform="translate(0 -58)" stroke-width="114" filter="url(#blur)" opacity=".85"/>
+    <use href="#ribbon" stroke-width="10" opacity=".8"/>
+    <use href="#ribbon" transform="translate(0 13)" stroke-width="3" opacity=".65"/>
+  </g>
+  <rect width="1750" height="360" fill="url(#stars)"/>
+  <circle cx="837" cy="319" r="93" fill="#fff4c4"/>
+  <path fill="#7754c8" d="M0 255L182 316 326 261 510 333 570 322 718 374 820 334 900 362 1090 288 1177 317 1230 304 1367 340 1510 245 1750 290V420H0Z"/>
+  <path fill="#362779" d="M0 280L230 375 389 319 502 363 579 344 722 401 1008 386 1120 357 1237 382 1428 310 1458 318 1620 239 1750 313V420H0Z"/>
+  <path fill="url(#lake)" d="M0 404H1750V500H0Z"/>
+  <path fill="#ffdfac" d="M695 404H997L804 413 953 422 829 428 899 437 769 444 863 434 749 425 864 417Z"/>
+  <path fill="#281955" d="M0 335L145 359 303 405 510 430 227 450 400 456 0 496ZM1750 334L1577 391 1373 413 1258 432 1520 438 1363 472 1750 495Z"/>
+</svg>

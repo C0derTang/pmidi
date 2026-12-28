@@ -4,6 +4,7 @@
  */
 
 import {
+  AURORA_IMAGE,
   PRESET_NAMES,
   preset,
   saveEffects,
@@ -11,6 +12,7 @@ import {
   type Effects,
   type ParticleStyle,
 } from '../render/effects';
+import { KEYBOARD_WIDTH_M } from '../keyboard/layout';
 
 export interface EffectsPanelOptions {
   initial: Effects;
@@ -70,13 +72,10 @@ const PICTURE_SLIDERS: Slider[] = [
   { key: 'dim', label: 'Darken video', min: 0, max: 0.8, step: 0.01, show: percent },
 ];
 
-/** Longest side of a skin picture once shrunk for storage, px. */
-const SKIN_IMAGE_MAX_PX = 1024;
-
-/** A picture file as a JPEG data: URL no larger than SKIN_IMAGE_MAX_PX on its longest side. */
-async function shrinkImage(file: File): Promise<string> {
+/** Bound the size of the two pictures kept in local storage. */
+async function shrinkImage(file: File, maxSide: number): Promise<string> {
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, SKIN_IMAGE_MAX_PX / Math.max(bitmap.width, bitmap.height));
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale));
   canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -199,10 +198,66 @@ export function mountEffectsPanel(host: HTMLElement, options: EffectsPanelOption
     () => (effects.preset in PRESET_NAMES ? effects.preset : 'custom'),
     (name) => {
       if (name === 'custom') return;
-      // A preset keeps the picture the user chose for the skin.
-      commit({ ...preset(name, options.defaults), skinImage: effects.skinImage }, true);
+      const { skinImage, revealImage, revealMix, revealPosition } = effects;
+      commit({ ...preset(name, options.defaults), skinImage, revealImage, revealMix, revealPosition }, true);
     },
   );
+
+  const reveal = section('Note reveal');
+  const controls = el('div', 'fx-inline');
+  const aurora = el('button', undefined, 'Aurora');
+  const upload = el('button', undefined, 'Choose image…');
+  const remove = el('button', undefined, 'Remove');
+  const source = el('input');
+  source.type = 'file';
+  source.accept = 'image/*';
+  source.dataset.fx = 'revealImage';
+  source.hidden = true;
+  for (const button of [aurora, upload, remove]) button.type = 'button';
+  controls.append(aurora, upload, remove, source);
+  const preview = el('img', 'fx-preview');
+  preview.alt = 'Picture visible inside rising notes';
+  const settings = el('div', 'fx-reveal-settings');
+  settings.append(preview);
+  sliders(settings, [
+    { key: 'revealMix', label: 'Image mix', min: 0, max: 1, step: 0.01, show: percent },
+    { key: 'revealPosition', label: 'Crop position', min: 0, max: 1, step: 0.01, show: percent },
+  ]);
+  const error = el('p', 'fx-note');
+  reveal.append(controls, settings, error);
+  let selection = 0;
+  function showImage(revealImage: string): void {
+    selection++;
+    error.textContent = '';
+    commit({ revealImage, revealMix: 1, revealPosition: 0.5 });
+  }
+  aurora.addEventListener('click', () => showImage(AURORA_IMAGE));
+  remove.addEventListener('click', () => showImage(''));
+  upload.addEventListener('click', () => source.click());
+  source.addEventListener('change', async () => {
+    const picked = source.files?.[0];
+    source.value = '';
+    if (!picked) return;
+    const request = ++selection;
+    try {
+      const url = await shrinkImage(picked, 1600);
+      if (request === selection) showImage(url);
+    } catch {
+      if (request === selection) error.textContent = 'That image could not be read.';
+    }
+  });
+  refreshers.push(() => {
+    const { revealImage, revealPosition, fadeHeightM } = effects;
+    settings.hidden = remove.hidden = !revealImage;
+    aurora.setAttribute('aria-pressed', String(revealImage === AURORA_IMAGE));
+    if (!revealImage) {
+      preview.removeAttribute('src');
+      return;
+    }
+    if (preview.getAttribute('src') !== revealImage) preview.src = revealImage;
+    preview.style.aspectRatio = String(KEYBOARD_WIDTH_M / fadeHeightM);
+    preview.style.objectPosition = `${percent(revealPosition)} ${percent(revealPosition)}`;
+  });
 
   // --- bars -----------------------------------------------------------------------
   const bars = section('Light planes');
@@ -267,7 +322,7 @@ export function mountEffectsPanel(host: HTMLElement, options: EffectsPanelOption
     const picked = file.files?.[0];
     file.value = '';
     if (!picked) return;
-    shrinkImage(picked).then(
+    shrinkImage(picked, 1024).then(
       (url) => commit({ skinImage: url, skin: effects.skin > 0 ? effects.skin : 0.5 }),
       () => {
         note.textContent = 'That picture could not be read.';
@@ -288,7 +343,11 @@ export function mountEffectsPanel(host: HTMLElement, options: EffectsPanelOption
 
   const reset = el('button', 'fx-reset', 'Reset to classic');
   reset.type = 'button';
-  reset.addEventListener('click', () => commit(preset('classic', options.defaults), true));
+  reset.addEventListener('click', () => {
+    selection++;
+    error.textContent = '';
+    commit(preset('classic', options.defaults), true);
+  });
   body.append(reset, note);
 
   host.append(toggle, body);

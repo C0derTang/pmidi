@@ -65,7 +65,7 @@ import {
   ZeroFactor,
 } from 'three';
 import { homographyFromQuad, invert, project, type Calibration, type Mat3 } from '../keyboard/homography';
-import { KEYS, NUM_KEYS } from '../keyboard/layout';
+import { KEYBOARD_WIDTH_M, KEYS, NUM_KEYS } from '../keyboard/layout';
 import { createBarModel, FLOATS_PER_BAR } from './barModel';
 import { NotePlayback } from './notePlayback';
 import type { NoteEvent } from '../protocol';
@@ -281,6 +281,53 @@ function createPainter(
   const opacity = { value: 1 };
   const glow = { value: 1 };
   const glowReach = { value: LOOK.glowReachM as number };
+  const inv0 = { value: new Vector3() };
+  const inv2 = { value: new Vector3() };
+  const emptyImage = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  emptyImage.needsUpdate = true;
+
+  // The skin and the note reveal can be replaced independently, even
+  // while a previous picture is decoding. Clearing also cancels a load.
+  function picture(srgb: boolean) {
+    const sampler = { value: emptyImage as Texture };
+    const amount = { value: 0 };
+    let current: HTMLImageElement | null = null;
+    let source = '';
+    let strength = 1;
+    function set(url: string, mix = 1): void {
+      strength = mix;
+      if (url === source) {
+        if (sampler.value !== emptyImage) amount.value = strength;
+        return;
+      }
+      source = url;
+      if (sampler.value !== emptyImage) sampler.value.dispose();
+      sampler.value = emptyImage;
+      amount.value = 0;
+      current = null;
+      if (!url) return;
+      const image = new Image();
+      current = image;
+      image.onload = () => {
+        if (current !== image) return;
+        const texture = new Texture(image);
+        // The raw bar shader outputs display RGB directly. Keep the skin's
+        // existing linear-light treatment separate.
+        if (srgb) texture.colorSpace = SRGBColorSpace;
+        texture.flipY = false;
+        texture.needsUpdate = true;
+        sampler.value = texture;
+        amount.value = strength;
+      };
+      image.src = url;
+    }
+    return { sampler, amount, set };
+  }
+
+  const skin = picture(true);
+  const reveal = picture(false);
+  const revealPosition = { value: 0.5 };
+  const planeAspect = { value: 1 };
 
   // Draw order: the dim, the skin, then every glow, every
   // side face, every front face, and the particles over all.
@@ -305,6 +352,12 @@ function createPainter(
           uCore: core,
           uOpacity: opacity,
           uGlow: glow,
+          uInv0: inv0,
+          uInv2: inv2,
+          uReveal: reveal.sampler,
+          uRevealMix: reveal.amount,
+          uRevealPosition: revealPosition,
+          uPlaneAspect: planeAspect,
           ...colors,
         },
         ...BLENDING,
@@ -412,17 +465,15 @@ function createPainter(
   lightTexture.magFilter = LinearFilter;
   lightTexture.minFilter = LinearFilter;
   lightTexture.needsUpdate = true;
-  const emptyImage = new DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
-  emptyImage.needsUpdate = true;
   const skinUniforms = {
-    uInv0: { value: new Vector3() },
+    uInv0: inv0,
     uInv1: { value: new Vector3() },
-    uInv2: { value: new Vector3() },
+    uInv2: inv2,
     uSkin: { value: 0 },
     uRim: { value: 0 },
     uKeyLight: { value: 0 },
-    uHasImage: { value: 0 },
-    uImage: { value: emptyImage as Texture },
+    uHasImage: skin.amount,
+    uImage: skin.sampler,
     uLight: { value: lightTexture },
     ...handUniforms,
     ...colors,
@@ -440,30 +491,6 @@ function createPainter(
   skinGeometry.setAttribute('position', skinCorners);
   const skinMesh = fixedMesh(skinGeometry, skinMaterial, -3);
   let hasKeyboard = false;
-  let imageUrl = '';
-  let imageTexture: Texture | null = null;
-
-  function setImage(url: string): void {
-    if (url === imageUrl) return;
-    imageUrl = url;
-    imageTexture?.dispose();
-    imageTexture = null;
-    skinUniforms.uImage.value = emptyImage;
-    skinUniforms.uHasImage.value = 0;
-    if (!url) return;
-    const image = new Image();
-    image.onload = () => {
-      if (imageUrl !== url) return;
-      const texture = new Texture(image);
-      texture.colorSpace = SRGBColorSpace;
-      texture.flipY = false;
-      texture.needsUpdate = true;
-      imageTexture = texture;
-      skinUniforms.uImage.value = texture;
-      skinUniforms.uHasImage.value = 1;
-    };
-    image.src = url;
-  }
 
   // --- particles --------------------------------------------------------------
   const particleUniforms = {
@@ -620,7 +647,10 @@ function createPainter(
       skinUniforms.uSkin.value = effects.skin;
       skinUniforms.uRim.value = effects.rim;
       skinUniforms.uKeyLight.value = effects.keyLight;
-      setImage(effects.skinImage);
+      skin.set(effects.skinImage);
+      reveal.set(effects.revealImage, effects.revealMix);
+      revealPosition.value = effects.revealPosition;
+      planeAspect.value = KEYBOARD_WIDTH_M / effects.fadeHeightM;
       particleUniforms.uStyle.value = PARTICLE_STYLES[effects.particleStyle];
       particleUniforms.uUseOwn.value = effects.particleColor ? 1 : 0;
       if (effects.particleColor) particleUniforms.uOwnColor.value.set(...rgb(effects.particleColor));
@@ -679,8 +709,9 @@ function createPainter(
       emptyMask.dispose();
       skinGeometry.dispose();
       lightTexture.dispose();
+      skin.set('');
+      reveal.set('');
       emptyImage.dispose();
-      imageTexture?.dispose();
       for (const material of materials) material.dispose();
       dimMaterial.dispose();
       skinMaterial.dispose();
