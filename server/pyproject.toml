@@ -1,0 +1,27 @@
+[project]
+name = "pmidi-server"
+version = "0.1.0"
+description = "Local note-detection server for the pmidi piano visualizer"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "numpy>=1.26",
+    "websockets>=13",
+    "torch>=2.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "tinysoundfont>=0.3.7",
+]
+
+[tool.uv]
+package = false
+# tinysoundfont (dev only: renders the piano test fixtures offline) declares
+# pyaudio for live playback. We never play audio, and pyaudio needs PortAudio
+# headers to build, so it is excluded from resolution.
+override-dependencies = ["pyaudio ; sys_platform == 'never'"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

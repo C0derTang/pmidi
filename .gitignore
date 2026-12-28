@@ -1,0 +1,25 @@
+.DS_Store
+
+# web
+node_modules/
+web/dist/
+web/test-results/
+web/playwright-report/
+web/e2e/fixtures/generated/
+web/public/mediapipe/
+web/public/models/
+
+# server
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+server/models/*
+!server/models/.gitkeep
+server/tests/fixtures/generated/
+
+# evaluation clips (downloaded, not ours to redistribute)
+data/
+
+# agent worktrees
+.worktrees/
