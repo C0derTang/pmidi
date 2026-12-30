@@ -1,63 +1,86 @@
 # pmidi
 
-Live piano note visualizer. An iPhone on a stand films the keyboard and hears
-the piano; the Mac shows the video with a white glowing bar rising from each
-key for as long as its note sounds.
+Turn a live piano performance or a video into an MP4 with glowing bars
+that rise from the keys. pmidi detects notes from the audio on your
+computer, so you can use an acoustic piano without a MIDI connection.
 
 ![A landscape visible through the rising notes above the keyboard](docs/note-reveal.png)
 
-To try the picture effect without a camera or models, run `cd web && npm ci && npm run dev`,
-open [the demo](http://localhost:5173/?demo=1) and choose **Effects → Note reveal → Aurora**.
-The example above uses **Bar width** at 200% and a full spread of notes.
+## How to use pmidi
 
-- The iPhone is only a camera and microphone, via Continuity Camera. There is
-  no iOS app.
-- `web/` is the page that shows the video and draws the bars (three.js).
-- `server/` is a local Python server that turns audio into note on/off events
-  using the [online_amt](https://github.com/jdasam/online_amt) piano
-  transcription model, and into sustain-pedal down/up using the pedal network
-  of [Kong et al.](https://github.com/qiuqiangkong/piano_transcription_inference).
-- The page tracks hands locally with MediaPipe. When both hands are clearly
-  visible, they help check pitches and estimate sustain.
-
-## Set up (once)
+You'll need [Node.js 24](https://nodejs.org/) with npm, Git and Google Chrome.
+Clone the project in a terminal.
 
 ```sh
-scripts/fetch_model.sh            # note model, 179 MB, checksum-verified
-scripts/fetch_pedal_model.sh      # pedal model, 172 MB (Zenodo; can take minutes)
-scripts/fetch_refine_model.sh     # second-pass note model, 104 MB (Zenodo)
-(cd server && uv sync)
-(cd web && npm install)
-scripts/fetch_hand_model.sh       # hand and player models, 24 MB; run after npm install
+git clone https://github.com/C0derTang/pmidi.git
+cd pmidi
+(cd web && npm ci)
 ```
 
-Each optional model works independently. The pedal model estimates sustain
-from audio. The hand tracker can supply evidence of sustain when fingers
-lift and the pitches keep sounding. The person mask keeps the player in
-front of the bars. Without the second-pass model, only live notes are used.
+### Try the demo
 
-## Run
+```sh
+(cd web && npm run dev)
+```
+
+Open [the demo](http://localhost:5173/?demo=1) in Chrome. Scripted notes
+play on a drawn keyboard without a camera, Python or model downloads.
+Choose **Effects → Note reveal → Aurora** and set **Bar width** to 200%
+to try the effect shown above. Press **Ctrl+C** in the terminal to stop
+the demo before continuing.
+
+### Set up note detection
+
+For your own video or live piano, install [uv](https://docs.astral.sh/uv/)
+to manage Python 3.12. Run these commands from the `pmidi` directory.
+
+```sh
+(cd server && uv sync --locked)
+scripts/fetch_model.sh            # required note model, 179 MB
+```
+
+These downloads are optional. You can add any of them later and restart
+the app.
+
+```sh
+scripts/fetch_pedal_model.sh      # detect sustain from audio, 172 MB
+scripts/fetch_refine_model.sh     # correct notes on a second pass, 104 MB
+scripts/fetch_hand_model.sh       # track hands and draw bars behind the player, 24 MB
+```
+
+### Start the app
 
 ```sh
 scripts/dev.sh
 ```
 
-Then open http://localhost:5173 in Chrome.
+Open [localhost:5173](http://localhost:5173) in Chrome. Keep the terminal
+running while you use pmidi. Press **Ctrl+C** there to stop both servers.
 
-1. Put the iPhone on its stand facing the keyboard, in landscape, locked and
-   near the Mac, so macOS offers it as a camera (Continuity Camera). Both
-   devices need the same Apple Account, with Wi-Fi and Bluetooth on, or a USB
-   cable.
-2. Click **Start camera and microphone**. The page picks the iPhone when it
-   can; change either device in the Camera and Microphone menus.
-3. In the macOS menu bar's video menu, set **Mic Mode** to **Standard** (or
-   Wide Spectrum). Voice Isolation removes the piano.
-4. Calibrate: click the near corner of the lowest key, then the near corner of
-   the highest key, and drag the corners until the outline sits on the keys.
-   The amber edge is the back of the keys, where bars rise. Confirm.
-5. Play. The readout at the top right shows the server link, input level,
-   the notes being heard, the pedal and how many hands are seen. Press `w` to
-   hide or show the key outline.
+1. **Choose a source.** Click **or play a recording** to open a video with
+   clear piano audio and a fixed view of the keyboard. For live input,
+   click **Start camera and microphone**, allow access and select your
+   devices. See [iPhone setup](#using-an-iphone-as-your-camera) below.
+2. **Line up the keys.** Click the near corner of the lowest key, then the
+   near corner of the highest key. Drag the corners until the outline
+   fits the keyboard, with the amber edge at the back. Click **Confirm**.
+3. **Check the bars.** Play a few notes or watch the video. The top-right
+   readout shows the server connection, input level and detected notes.
+   Press `W` to hide the outline. Click **Effects** to change the look.
+4. **Save an MP4.** Keep **Include the bars** checked. Press `R` to start
+   recording and `R` again to finish. Keep the tab visible until the
+   download completes. See [Recording](#recording) for sync options.
+
+### Using an iPhone as your camera
+
+On a Mac, you can use an iPhone as the camera and microphone through
+Continuity Camera. Mount it in landscape facing the keys and lock it.
+Both devices need the same Apple Account, with Wi-Fi and Bluetooth on,
+or a USB cable. Select the iPhone in the Camera and Microphone menus.
+In the macOS video menu, set **Mic Mode** to **Standard** or **Wide
+Spectrum**. Voice Isolation can filter out the piano.
+
+### Framing and calibration
 
 Calibration is saved per camera and checked against the video resolution.
 Local files have their own calibration. **Recalibrate** after moving the camera.
@@ -172,6 +195,13 @@ with the second pass, or 300 ms with the live detector alone. This gives
 the detector time to settle before playback. The original video supplies
 the sound you hear and record. Use a file recorded without bars to avoid
 drawing a second set of bars. For live latency tests, use `?fileAhead=0`.
+
+## How it works
+
+The browser draws the bars with three.js and uses MediaPipe for optional
+hand tracking. A local Python server runs [online_amt](https://github.com/jdasam/online_amt)
+to detect notes and optionally uses the [Kong et al.](https://github.com/qiuqiangkong/piano_transcription_inference)
+networks to detect sustain and refine notes.
 
 ### Without the phone or the model
 
@@ -290,3 +320,9 @@ These recordings use an overhead camera and close microphones.
   can cut a sustained bar short.
 - The piano models' weights were trained on the MAESTRO dataset (CC BY-NC-SA 4.0);
   see `THIRD_PARTY_NOTICES.md`.
+
+## License
+
+pmidi's original code is available under the [MIT License](LICENSE).
+See [Third-party notices](THIRD_PARTY_NOTICES.md) for the separate terms
+and credits for vendored code, downloaded models and datasets.
